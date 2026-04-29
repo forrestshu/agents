@@ -1,12 +1,12 @@
-"""最小 ReAct Agent：create_react_agent + 工具。需 OPENAI_API_KEY（可在项目根 .env）。"""
+"""教学用精简 Agent：终端提问 + stream updates 显示工具调用过程。"""
 
 import os
+import sys
 
 from dotenv import load_dotenv
-from langchain_core.messages import HumanMessage
+from langchain.agents import create_agent
 from langchain_core.tools import tool
-from langchain_openai import ChatOpenAI
-from langgraph.prebuilt import create_react_agent
+from langchain_deepseek import ChatDeepSeek
 
 
 @tool
@@ -23,22 +23,23 @@ def add(a: float, b: float) -> float:
 
 def build_agent():
     load_dotenv()
-    if not os.environ.get("OPENAI_API_KEY"):
-        raise SystemExit("缺少 OPENAI_API_KEY：export 或在项目根 .env 里配置")
-    model = ChatOpenAI(model="gpt-4o-mini", temperature=0)
-    return create_react_agent(
+    if not os.environ.get("DEEPSEEK_API_KEY"):
+        raise SystemExit("缺少 DEEPSEEK_API_KEY：在 .env 写 DEEPSEEK_API_KEY=你的密钥")
+    model = ChatDeepSeek(model="deepseek-chat", temperature=0)
+    return create_agent(
         model,
-        [multiply, add],
-        prompt="算术必须用 multiply 和 add，不要心算。",
+        tools=[multiply, add],
+        system_prompt="算术必须用 multiply 和 add，不要心算。",
     )
 
 
 def main() -> None:
     agent = build_agent()
-    question = "算一下 (12.5 * 4) + 3，用工具分步完成。"
-    print(question, "\n")
+    question = " ".join(sys.argv[1:]).strip() or input("请输入问题: ").strip()
+    if not question:
+        raise SystemExit("未输入问题，已退出。")
     for step in agent.stream(
-        {"messages": [HumanMessage(content=question)]},
+        {"messages": [{"role": "user", "content": question}]},
         stream_mode="updates",
     ):
         print(step)
